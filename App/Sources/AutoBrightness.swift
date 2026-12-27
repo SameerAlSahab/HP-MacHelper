@@ -14,8 +14,14 @@ final class AutoBrightness: NSObject, ObservableObject, AVCaptureVideoDataOutput
     @Published var cameraID = UserDefaults.standard.string(forKey: "CameraID") ?? "" {
         didSet { store.set(cameraID, forKey: "CameraID") }
     }
+    // Hackintosh webcams are USB devices, so include external cameras too.
     var cameras: [AVCaptureDevice] {
-        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera], mediaType: .video, position: .unspecified).devices
+        var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera]
+        if #available(macOS 14.0, *) { types.append(.external) } else { types.append(.externalUnknown) }
+        let found = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: .unspecified).devices
+        // Skip virtual and infrared cameras; list the HD camera first so it is the default.
+        return found.filter { !$0.localizedName.contains("Virtual") && !$0.localizedName.contains(" IR ") }
+            .sorted { $0.localizedName.contains("HD") && !$1.localizedName.contains("HD") }
     }
     private var session: AVCaptureSession?
     private var started = Date(), lastCheck = Date.distantPast
