@@ -10,7 +10,7 @@ targets:
   HPMacHelper:
     type: application
     platform: macOS
-    sources: [Sources, Resources, Assets.xcassets]
+    sources: [Sources, Resources, Assets.xcassets, Glance]
     info:
       path: Generated-App.plist
       properties: {LSUIElement: true, NSCameraUsageDescription: "Reads room brightness. No images are saved.", CFBundleDisplayName: HP-MacHelper}

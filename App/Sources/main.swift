@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 object: nil, queue: .main) { [weak self] _ in self?.controller?.setAuto(on) }
         }
         AutoBrightness.shared.start()
+        FaceUnlock.shared.start()
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("io.github.sameeralsahab.hpmachelper.settings"),
             object: nil, queue: .main) { _ in AutoBrightness.shared.showSettings() }
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")

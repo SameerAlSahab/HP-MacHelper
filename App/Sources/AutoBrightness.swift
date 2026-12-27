@@ -109,7 +109,7 @@ final class AutoBrightness: NSObject, ObservableObject, AVCaptureVideoDataOutput
         session = nil; queue.async { s.stopRunning() }
         guard enabled, let luma, let id = display else { status = enabled ? "No reading" : "Off"; return }
         // A nearly black frame usually means the shutter is closed: change nothing.
-        if luma < 0.03 { setBrightness(id, 0.25); status = "Dark or covered: set to 15%"; return }
+        if luma < 0.03 { status = "Camera covered or very dark"; return }
         let target = Float(min(1, max(0.15, 0.15 + 0.85 * (max(0, luma - 0.05) / 0.55).squareRoot())))
         setBrightness(id, target)
         status = "Set to \(Int(target * 100))%"
@@ -154,6 +154,7 @@ struct SettingsView: View {
             Button("Check now") { model.measure(force: false) }.disabled(!model.enabled)
             Text(model.status).foregroundColor(.secondary)
             Text("The camera light turns on briefly. No images are saved.").font(.caption)
+            FaceSection()
         }
         .padding(20).frame(width: 380)
     }
