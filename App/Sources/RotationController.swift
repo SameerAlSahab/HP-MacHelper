@@ -15,7 +15,7 @@ func reloadControls() {
 }
 
 final class RotationController: NSObject {
-    private let queue = DispatchQueue(label: "org.yjmd2222.ISHRotation.rotation")
+    private let queue = DispatchQueue(label: "io.github.sameeralsahab.hpmachelper.rotation")
     private let defaults: UserDefaults
     private var timer: DispatchSourceTimer?
     private var policy = RotationPolicy()
@@ -53,7 +53,7 @@ final class RotationController: NSObject {
 #if ROTATION_DEBUG
         let logDirectory = "Logs/RotationDebug"
 #else
-        let logDirectory = "Logs/IntelISHRotation"
+        let logDirectory = "Logs/HP-MacHelper"
 #endif
         let directory = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first?
             .appendingPathComponent(logDirectory, isDirectory: true)
@@ -109,7 +109,7 @@ final class RotationController: NSObject {
         queue.async { self.sleeping = false; self.lastTimestamp = 0; self.lastAttempt = ProcessInfo.processInfo.systemUptime; self.policy.reset() }
     }
     private func start() {
-        // Only the tested routes: Ventura 13 and Tahoe 26 (MonitorPanel MPDisplay setOrientation:, FBReannounce 0.3.0).
+        // Only the tested routes: Ventura 13 and Tahoe 26 (MonitorPanel MPDisplay setOrientation:, no extra kext).
         let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
         if major == 13 || major == 26 {
             framework = dlopen("/System/Library/PrivateFrameworks/MonitorPanel.framework/MonitorPanel", RTLD_NOW)
@@ -129,22 +129,6 @@ final class RotationController: NSObject {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16); var count: UInt32 = 0
         guard CGGetOnlineDisplayList(16, &ids, &count) == .success else { return nil }
         return ids.prefix(Int(count)).first { CGDisplayIsBuiltin($0) != 0 }
-    }
-    private func reannounceReady(requireGuard: Bool = false) -> Bool {
-        var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AppleIntelFramebuffer"), &iterator) == KERN_SUCCESS else { return false }
-        defer { IOObjectRelease(iterator) }
-        while case let fb = IOIteratorNext(iterator), fb != 0 {
-            let ready = property(fb, "FBReannounce-Resolve") as? String == "connection-change symbol resolved"
-                && property(fb, "FBReannounce-Probe") as? String == "attach"
-                && (!requireGuard || {
-                    let g = property(fb, "FBReannounce-WindowServerGuard") as? String ?? ""
-                    return g == "registered" || g.hasPrefix("not needed on Tahoe")
-                }())
-            IOObjectRelease(fb)
-            if ready { return true }
-        }
-        return false
     }
     private func publish(_ text: String, ready: Bool) {
         if status != text { status = text; log(text) }
@@ -197,7 +181,6 @@ final class RotationController: NSObject {
         let guardService = IORegistryEntryFromPath(kIOMainPortDefault, "IOService:/IOResources/WSNullGuard")
         let guarded = guardService != 0 && IOObjectConformsTo(guardService, "WSNullGuard") != 0
         if guardService != 0 { IOObjectRelease(guardService) }
-        guard (guarded || reannounceReady(requireGuard: true)), reannounceReady() else { policy.reset(); publish("Rotation support unavailable", ready: false); return }
         guard let display = internalDisplay() else { policy.reset(); publish("Internal display unavailable", ready: false); return }
         let angle = Int32(CGDisplayRotation(display))
         let uptime = ProcessInfo.processInfo.systemUptime
@@ -288,7 +271,6 @@ final class RotationController: NSObject {
                 self.scalingWindowUntil = ProcessInfo.processInfo.systemUptime + 12; self.scalingAttempts = 0
                 result = "automatic HiDPI repair=\(self.debugRepair)"
             } else if self.legacyControllerActive() { result = "blocked: legacy YogaSMC rotation enabled" }
-            else if !self.reannounceReady(requireGuard: true) { result = "blocked: display support unavailable" }
             else if let id = self.internalDisplay() {
                 if fields.count == 2, fields[0] == "rotate", let angle = Int32(fields[1]), [0,90,180,270].contains(angle) {
                     self.logTopology("Before debug rotation")

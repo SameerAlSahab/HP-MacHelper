@@ -14,17 +14,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         if !diagnostics && !acquireInstance() { NSApp.terminate(nil); return }
-        let menu = NSMenu(title: "IntelISHRotation")
+        let menu = NSMenu(title: "HP-MacHelper")
         controller = RotationController(menu: diagnostics ? nil : menu, defaults: .standard, monitoringOnly: diagnostics)
         if diagnostics {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                print("Monitoring-only diagnostics: ~/Library/Logs/IntelISHRotation/rotation.log")
+                print("Monitoring-only diagnostics: ~/Library/Logs/HP-MacHelper/rotation.log")
                 NSApp.terminate(nil)
             }
             return
         }
         for (name, on) in [("on", true), ("off", false)] {
-            DistributedNotificationCenter.default().addObserver(forName: Notification.Name("org.yjmd2222.ISHRotation.\(name)"),
+            DistributedNotificationCenter.default().addObserver(forName: Notification.Name("io.github.sameeralsahab.hpmachelper.\(name)"),
                 object: nil, queue: .main) { [weak self] _ in self?.controller?.setAuto(on) }
         }
         menu.addItem(.separator())
@@ -33,13 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let logs = NSMenuItem(title: "Open Logs", action: #selector(openLogs), keyEquivalent: "")
         logs.target = self; menu.addItem(logs)
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit IntelISHRotation", action: #selector(quitApp), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit HP-MacHelper", action: #selector(quitApp), keyEquivalent: "q")
         quit.target = self; menu.addItem(quit)
         menu.delegate = self
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let mark = NSImage(named: "HPMark"); mark?.isTemplate = true
         item?.button?.image = mark
-        item?.button?.toolTip = "IntelISH Display Rotation"
+        item?.button?.toolTip = "HP-MacHelper"
         item?.menu = menu
         // Ask once on first launch to open at login.
         if !UserDefaults.standard.bool(forKey: "AskedLogin") {
@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         catch { loginLog("Cannot create instance directory: \(error)"); return false }
         instanceFD = open(folder.appendingPathComponent("instance.lock").path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
         guard instanceFD >= 0, flock(instanceFD, LOCK_EX | LOCK_NB) == 0 else {
-            loginLog("Another IntelISHRotation instance is running, or instance lock failed")
+            loginLog("Another HP-MacHelper instance is running, or instance lock failed")
             if instanceFD >= 0 { close(instanceFD); instanceFD = -1 }
             return false
         }
@@ -93,12 +93,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc private func openLogs() {
         NSWorkspace.shared.open(FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("Logs/IntelISHRotation", isDirectory: true))
+            .appendingPathComponent("Logs/HP-MacHelper", isDirectory: true))
     }
     @objc private func quitApp() { NSApp.terminate(nil) }
     private func loginLog(_ text: String) {
         let directory = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("Logs/IntelISHRotation", isDirectory: true)
+            .appendingPathComponent("Logs/HP-MacHelper", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent("login.log")
         if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber,

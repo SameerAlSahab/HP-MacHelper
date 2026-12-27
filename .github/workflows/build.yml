@@ -8,37 +8,26 @@ jobs:
       - name: Dependencies
         run: |
           git clone --depth 1 https://github.com/acidanthera/MacKernelSDK
-          git clone https://github.com/yjmd2222/Lilu ../Lilu
-          git -C ../Lilu checkout 57bfe9ce4c47e10d1c5874a72d1c6d7a7a76bcd9
-          git clone https://github.com/yjmd2222/fbreannounce ../FBReannounce
           curl -fLO https://github.com/acidanthera/VirtualSMC/releases/download/1.3.8/VirtualSMC-1.3.8-DEBUG.zip
+          curl -fLO https://github.com/acidanthera/Lilu/releases/download/1.7.2/Lilu-1.7.2-DEBUG.zip
+          unzip -q Lilu-1.7.2-DEBUG.zip -d lilu
+          cp -R lilu/Lilu.kext .
           unzip -q VirtualSMC-1.3.8-DEBUG.zip -d vsmc
           cp -R vsmc/Kexts/VirtualSMC.kext .
-          cp -R MacKernelSDK ../Lilu/
-          cp -R MacKernelSDK ../FBReannounce/
           brew install xcodegen
-      - name: Lilu (patched)
-        run: |
-          cd ../Lilu
-          for c in Debug Release; do xcodebuild -project Lilu.xcodeproj -configuration $c ARCHS=x86_64 build; done
-          cp -R build/Debug/Lilu.kext "$GITHUB_WORKSPACE/"
-      - name: Kexts
-        run: |
-          xcodebuild -project IntelISH.xcodeproj -target IntelISH -configuration Release build
-          cd ../FBReannounce
-          xcodebuild -project FBReannounce.xcodeproj -target FBReannounce -configuration Release build
+      - name: Kext
+        run: xcodebuild -project IntelISH.xcodeproj -target IntelISH -configuration Release build
       - name: App and DMG
         run: |
-          cd IntelISHRotation
+          cd App
           xcodegen
-          xcodebuild -project HPRotate.xcodeproj -scheme HPRotate -configuration Release -derivedDataPath dd build
+          xcodebuild -project HPMacHelper.xcodeproj -scheme HPMacHelper -configuration Release -derivedDataPath dd build
           mkdir -p ../out/dmg
-          cp -R dd/Build/Products/Release/HPRotate.app ../out/dmg/
+          cp -R dd/Build/Products/Release/HP-MacHelper.app ../out/dmg/
           ln -s /Applications ../out/dmg/Applications
-          hdiutil create -volname "HP Rotate" -srcfolder ../out/dmg -format UDZO ../out/HPRotate.dmg
+          hdiutil create -volname "HP-MacHelper" -srcfolder ../out/dmg -format UDZO ../out/HP-MacHelper.dmg
           rm -rf ../out/dmg
-          cp -R ../build/Release/IntelISH.kext ../../Lilu/build/Release/Lilu.kext ../out/
-          cp -R ../../FBReannounce/build/Release/FBReannounce.kext ../out/
-          cd .. && ditto -c -k out HPRotate-build.zip
+          cp -R ../build/Release/IntelISH.kext ../LICENSE ../README.md ../out/
+          cd .. && ditto -c -k out HP-MacHelper.zip
       - uses: actions/upload-artifact@v4
-        with: {name: HPRotate, path: HPRotate-build.zip}
+        with: {name: HP-MacHelper, path: HP-MacHelper.zip}

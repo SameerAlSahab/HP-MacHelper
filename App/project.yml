@@ -1,4 +1,4 @@
-name: HPRotate
+name: HPMacHelper
 options:
   deploymentTarget: {macOS: "13.0"}
 settings:
@@ -7,18 +7,19 @@ settings:
   CODE_SIGN_IDENTITY: "-"
   CODE_SIGN_STYLE: Manual
 targets:
-  HPRotate:
+  HPMacHelper:
     type: application
     platform: macOS
     sources: [Sources, Resources, Assets.xcassets]
     info:
       path: Generated-App.plist
-      properties: {LSUIElement: true, CFBundleDisplayName: HP Rotate}
+      properties: {LSUIElement: true, CFBundleDisplayName: HP-MacHelper}
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: org.yjmd2222.ISHRotation
+      PRODUCT_BUNDLE_IDENTIFIER: io.github.sameeralsahab.hpmachelper
+      PRODUCT_NAME: HP-MacHelper
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    dependencies: [{target: HPRotateControl}]
-  HPRotateControl:
+    dependencies: [{target: HPMacHelperControl}]
+  HPMacHelperControl:
     type: app-extension
     platform: macOS
     deploymentTarget: "26.0"
@@ -26,12 +27,12 @@ targets:
     info:
       path: Generated-Control.plist
       properties:
-        CFBundleDisplayName: HP Rotate
+        CFBundleDisplayName: HP-MacHelper
         NSExtension: {NSExtensionPointIdentifier: com.apple.widgetkit-extension}
     entitlements:
       path: Generated-Control.entitlements
       properties:
         com.apple.security.app-sandbox: true
-        com.apple.security.temporary-exception.shared-preference.read-only: [org.yjmd2222.ISHRotation]
+        com.apple.security.temporary-exception.shared-preference.read-only: [io.github.sameeralsahab.hpmachelper]
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: org.yjmd2222.ISHRotation.control
+      PRODUCT_BUNDLE_IDENTIFIER: io.github.sameeralsahab.hpmachelper.control

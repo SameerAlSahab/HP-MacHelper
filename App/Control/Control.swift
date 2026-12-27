@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 import AppIntents
 
-private let appID = "org.yjmd2222.ISHRotation"
+private let appID = "io.github.sameeralsahab.hpmachelper"
 
 struct SetAutoRotate: SetValueIntent {
     static let title: LocalizedStringResource = "Set Auto-Rotate"
