@@ -13,7 +13,7 @@ targets:
     sources: [Sources, Resources, Assets.xcassets]
     info:
       path: Generated-App.plist
-      properties: {LSUIElement: true, CFBundleDisplayName: HP-MacHelper}
+      properties: {LSUIElement: true, NSCameraUsageDescription: "Reads room brightness. No images are saved.", CFBundleDisplayName: HP-MacHelper}
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: io.github.sameeralsahab.hpmachelper
       PRODUCT_NAME: HP-MacHelper

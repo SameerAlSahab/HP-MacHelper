@@ -27,6 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DistributedNotificationCenter.default().addObserver(forName: Notification.Name("io.github.sameeralsahab.hpmachelper.\(name)"),
                 object: nil, queue: .main) { [weak self] _ in self?.controller?.setAuto(on) }
         }
+        AutoBrightness.shared.start()
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("io.github.sameeralsahab.hpmachelper.settings"),
+            object: nil, queue: .main) { _ in AutoBrightness.shared.showSettings() }
+        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self; menu.addItem(settings)
         menu.addItem(.separator())
         loginItem = NSMenuItem(title: "Start at Login", action: #selector(toggleLogin), keyEquivalent: "")
         loginItem?.target = self; menu.addItem(loginItem!)
@@ -95,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.open(FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
             .appendingPathComponent("Logs/HP-MacHelper", isDirectory: true))
     }
+    @objc private func openSettings() { AutoBrightness.shared.showSettings() }
     @objc private func quitApp() { NSApp.terminate(nil) }
     private func loginLog(_ text: String) {
         let directory = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!

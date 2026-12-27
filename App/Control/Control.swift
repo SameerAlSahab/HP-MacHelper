@@ -14,6 +14,24 @@ struct SetAutoRotate: SetValueIntent {
     }
 }
 
+struct OpenSettings: AppIntent {
+    static let title: LocalizedStringResource = "HP-MacHelper Settings"
+    func perform() async throws -> some IntentResult {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("\(appID).settings"), object: nil, userInfo: nil, deliverImmediately: true)
+        return .result()
+    }
+}
+
+struct SettingsControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "\(appID).settings-control") {
+            ControlWidgetButton(action: OpenSettings()) { Label("HP Settings", systemImage: "gearshape") }
+        }
+        .displayName("HP-MacHelper Settings")
+    }
+}
+
 struct Provider: ControlValueProvider {
     let previewValue = false
     func currentValue() async throws -> Bool {
@@ -34,5 +52,5 @@ struct RotateControl: ControlWidget {
 }
 
 @main struct Controls: WidgetBundle {
-    var body: some Widget { RotateControl() }
+    var body: some Widget { RotateControl(); SettingsControl() }
 }
