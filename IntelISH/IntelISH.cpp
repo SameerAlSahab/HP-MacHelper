@@ -689,7 +689,11 @@ bool IntelISH::accelInput(UInt8 device, const UInt8 *bytes, unsigned size) {
     return true;
 }
 void IntelISH::beginALS() {
-    if (!alsFound) { fail("no supported ALS descriptor found"); return; }
+    if (!alsFound) {
+        // HP EliteBook x360 1030 G2: run the accelerometer without a supported light sensor.
+        if (!accelFound) { fail("no supported ALS or accelerometer descriptor found"); return; }
+        streamingStarted = true; beginAccel(); return;
+    }
     setProperty("ALSDeviceID", alsDevice, 8); setProperty("ALSReportID", als.report, 8);
     setProperty("ALSUnitExponent", static_cast<UInt32>(als.illuminance.exponent), 32);
     requestReport(2, ALSFeatureGet, "ALS-get-feature");
@@ -772,7 +776,7 @@ void IntelISH::tick(OSObject *owner, IOTimerEventSource *source) {
     if (!self || !self->mapping || self->suspended) return;
     if (self->stage == Complete || self->stage == Failed) return;
     if (self->stage == Streaming) {
-        if (self->accelReady && (++self->pollCycle % 10))
+        if (self->accelReady && (!self->alsFound || (++self->pollCycle % 10)))
             self->requestAccel(4, AccelInputWait, "accel-get-input");
         else self->requestReport(4, ALSInputWait, "ALS-get-input");
     }
