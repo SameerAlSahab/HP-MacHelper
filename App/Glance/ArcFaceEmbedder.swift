@@ -71,11 +71,8 @@ nonisolated final class ArcFaceEmbedder: FaceEmbedder, @unchecked Sendable {
     /// competed with the window server for the same frame deadlines. Macs without one (Intel) keep `.all`, since CPU-only
     /// inference there would slow recognition down.
     private static var preferredComputeUnits: MLComputeUnits {
-        let hasNeuralEngine = MLModel.availableComputeDevices.contains { device in
-            if case .neuralEngine = device { return true }
-            return false
-        }
-        return hasNeuralEngine ? .cpuAndNeuralEngine : .all
+        // Intel Macs have no Neural Engine; .all works on every supported macOS.
+        .all
     }
 
     /// Both names are checked in case the file was added under a different name.
