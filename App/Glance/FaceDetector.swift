@@ -8,6 +8,7 @@
 import Vision
 import CoreGraphics
 
+@available(macOS 13.0, *)
 struct DetectedFace {
     /// Pixel-space bounding box, top-left origin — ready to crop with.
     let boundingBox: CGRect
@@ -31,6 +32,7 @@ struct DetectedFace {
 
 /// Pure, synchronous, CPU-bound work — `nonisolated` so it can run on a
 /// background task despite the project's default main-actor isolation.
+@available(macOS 13.0, *)
 nonisolated enum FaceDetector {
     /// Runs face-rectangle, capture-quality, and landmarks detection on a single frame.
     static func detectFaces(in image: CGImage) throws -> [DetectedFace] {

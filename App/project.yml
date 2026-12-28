@@ -1,6 +1,6 @@
 name: HPMacHelper
 options:
-  deploymentTarget: {macOS: "13.0"}
+  deploymentTarget: {macOS: "10.13"}
 settings:
   ARCHS: x86_64
   SWIFT_VERSION: "5.0"
@@ -10,13 +10,25 @@ targets:
   HPMacHelper:
     type: application
     platform: macOS
-    sources: [Sources, Resources, Assets.xcassets, Glance]
+    sources:
+      - Sources
+      - Resources
+      - Assets.xcassets
+      - {path: Glance, excludes: ["ArcFace.mlpackage"]}
+    # The face model needs macOS 13, so it is compiled apart from the 10.13 app.
+    postBuildScripts:
+      - name: Compile face model
+        basedOnDependencyAnalysis: false
+        script: xcrun coremlcompiler compile "$SRCROOT/Glance/ArcFace.mlpackage" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH" --platform macos --deployment-target 13.0
     info:
       path: Generated-App.plist
-      properties: {LSUIElement: true, NSCameraUsageDescription: "Reads room brightness. No images are saved.", CFBundleDisplayName: HP-MacHelper}
+      properties: {LSUIElement: true, LSMinimumSystemVersion: "10.13", NSCameraUsageDescription: "Reads room brightness. No images are saved.", CFBundleDisplayName: HP-MacHelper}
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: io.github.sameeralsahab.hpmachelper
       PRODUCT_NAME: HP-MacHelper
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+      ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: YES
+      OTHER_LDFLAGS: "$(inherited) -weak_framework SwiftUI -weak_framework Combine -weak_framework WidgetKit"
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies: [{target: HPMacHelperControl}]
   HPMacHelperControl:

@@ -32,6 +32,24 @@ struct SettingsControl: ControlWidget {
     }
 }
 
+struct ToggleMicMute: AppIntent {
+    static let title: LocalizedStringResource = "Mute or Unmute Microphone"
+    func perform() async throws -> some IntentResult {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("\(appID).micmute"), object: nil, userInfo: nil, deliverImmediately: true)
+        return .result()
+    }
+}
+
+struct MicControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "\(appID).mic-control") {
+            ControlWidgetButton(action: ToggleMicMute()) { Label("Mic Mute", systemImage: "mic.slash.fill") }
+        }
+        .displayName("HP Mic Mute")
+    }
+}
+
 struct Provider: ControlValueProvider {
     let previewValue = false
     func currentValue() async throws -> Bool {
@@ -52,5 +70,5 @@ struct RotateControl: ControlWidget {
 }
 
 @main struct Controls: WidgetBundle {
-    var body: some Widget { RotateControl(); SettingsControl() }
+    var body: some Widget { RotateControl(); SettingsControl(); MicControl() }
 }

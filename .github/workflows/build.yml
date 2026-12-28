@@ -22,6 +22,9 @@ jobs:
           cd App
           xcodegen
           xcodebuild -project HPMacHelper.xcodeproj -scheme HPMacHelper -configuration Release -derivedDataPath dd build
+          APP=dd/Build/Products/Release/HP-MacHelper.app
+          test -d "$APP/Contents/Resources/ArcFace.mlmodelc"
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist" | grep -x '10.13'
           mkdir -p ../out/dmg
           cp -R dd/Build/Products/Release/HP-MacHelper.app ../out/dmg/
           ln -s /Applications ../out/dmg/Applications

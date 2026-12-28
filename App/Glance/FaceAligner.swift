@@ -9,17 +9,20 @@
 import Vision
 import CoreGraphics
 
+@available(macOS 13.0, *)
 struct AlignedFace {
     let image: CGImage   // 112x112, canonically aligned
     let tier: AlignmentTier
 }
 
+@available(macOS 13.0, *)
 enum AlignmentTier: String {
     case fivePoint = "5-point"
     case twoPoint = "2-point (eyes only)"
     case paddedCrop = "padded crop (no alignment)"
 }
 
+@available(macOS 13.0, *)
 nonisolated enum FaceAligner {
     static let outputSize = 112
 

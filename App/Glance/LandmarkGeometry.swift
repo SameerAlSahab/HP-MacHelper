@@ -11,6 +11,7 @@ import CoreGraphics
 
 /// Every landmark region this app reads from `VNFaceLandmarks2D`. Includes several regions
 /// `FaceAligner` never needed — liveness samples more of them for its residual-coherence check.
+@available(macOS 13.0, *)
 enum LandmarkRegion: String, CaseIterable, Hashable {
     case leftEye, rightEye
     case leftEyebrow, rightEyebrow
@@ -21,6 +22,7 @@ enum LandmarkRegion: String, CaseIterable, Hashable {
 
 /// One landmark point, tagged with where it came from. `indexInRegion` lets two frames'
 /// points be paired up for cross-frame comparison.
+@available(macOS 13.0, *)
 struct LandmarkPoint {
     let point: CGPoint
     let region: LandmarkRegion
@@ -29,6 +31,7 @@ struct LandmarkPoint {
 
 /// Pure geometry — `nonisolated` so it's callable from the same background
 /// tasks `FaceAligner`/`FaceDetector` already run on.
+@available(macOS 13.0, *)
 nonisolated enum LandmarkGeometry {
     /// Vision returns points in bottom-left-origin, y-up; flipped here to top-left/y-down
     /// to match `DetectedFace.boundingBox`.

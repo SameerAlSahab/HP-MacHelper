@@ -1,24 +1,29 @@
 import AppKit
 import AVFoundation
-import SwiftUI
+import IOKit
 
 // DIY auto brightness: a short camera look after movement, wake, or every 10 minutes.
-final class AutoBrightness: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate, NSWindowDelegate {
+final class AutoBrightness: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     static let shared = AutoBrightness()
     private let store = UserDefaults.standard
     private let queue = DispatchQueue(label: "hpmachelper.camera")
-    @Published var status = "Off"
-    @Published var enabled = UserDefaults.standard.bool(forKey: "BrightnessOn") {
+    var status = "Off"
+    var enabled = UserDefaults.standard.bool(forKey: "BrightnessOn") {
         didSet { store.set(enabled, forKey: "BrightnessOn"); if enabled { measure(force: true) } else { status = "Off" } }
     }
-    @Published var cameraID = UserDefaults.standard.string(forKey: "CameraID") ?? "" {
+    var cameraID = UserDefaults.standard.string(forKey: "CameraID") ?? "" {
         didSet { store.set(cameraID, forKey: "CameraID") }
     }
     // Hackintosh webcams are USB devices, so include external cameras too.
     var cameras: [AVCaptureDevice] {
-        var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera]
-        if #available(macOS 14.0, *) { types.append(.external) } else { types.append(.externalUnknown) }
-        let found = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: .unspecified).devices
+        var found: [AVCaptureDevice] = []
+        if #available(macOS 10.15, *) {
+            var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera]
+            if #available(macOS 14.0, *) { types.append(.external) } else { types.append(.externalUnknown) }
+            found = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: .unspecified).devices
+        } else {
+            found = AVCaptureDevice.devices(for: .video)
+        }
         // Skip virtual and infrared cameras; list the HD camera first so it is the default.
         return found.filter { !$0.localizedName.contains("Virtual") && !$0.localizedName.contains(" IR ") }
             .sorted { $0.localizedName.contains("HD") && !$1.localizedName.contains("HD") }
@@ -28,7 +33,6 @@ final class AutoBrightness: NSObject, ObservableObject, AVCaptureVideoDataOutput
     private var samples: [Double] = []
     private var last: [Double]?
     private var moved = false
-    private var window: NSWindow?
 
     func start() {
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.watch() }
@@ -40,7 +44,7 @@ final class AutoBrightness: NSObject, ObservableObject, AVCaptureVideoDataOutput
 
     private func watch() {
         guard enabled else { return }
-        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IntelISH"))
+        let service = IOServiceGetMatchingService(0, IOServiceMatching("IntelISH"))
         if service != 0 {
             defer { IOObjectRelease(service) }
             if let s = IORegistryEntryCreateCFProperty(service, "AccelSample" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Any] {
@@ -65,8 +69,12 @@ final class AutoBrightness: NSObject, ObservableObject, AVCaptureVideoDataOutput
     func measure(force: Bool) {
         guard enabled || force, session == nil, display != nil else { return }
         lastCheck = Date()
-        AVCaptureDevice.requestAccess(for: .video) { [weak self] ok in
-            DispatchQueue.main.async { ok ? self?.capture() : (self?.status = "Camera permission denied") }
+        if #available(macOS 10.14, *) {
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] ok in
+                DispatchQueue.main.async { if ok { self?.capture() } else { self?.status = "Camera permission denied" } }
+            }
+        } else {
+            capture()
         }
     }
 
@@ -109,7 +117,7 @@ final class AutoBrightness: NSObject, ObservableObject, AVCaptureVideoDataOutput
         session = nil; queue.async { s.stopRunning() }
         guard enabled, let luma, let id = display else { status = enabled ? "No reading" : "Off"; return }
         // A nearly black frame usually means the shutter is closed: change nothing.
-        if luma < 0.03 { status = "Camera covered or very dark"; return }
+        if luma < 0.03 { setBrightness(id, 0.35); status = "Night dark or covered: set to 35%"; return }
         let target = Float(min(1, max(0.15, 0.15 + 0.85 * (max(0, luma - 0.05) / 0.55).squareRoot())))
         setBrightness(id, target)
         status = "Set to \(Int(target * 100))%"
@@ -129,33 +137,5 @@ final class AutoBrightness: NSObject, ObservableObject, AVCaptureVideoDataOutput
         }
     }
 
-    func showSettings() {
-        if window == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: self)))
-            w.title = "HP-MacHelper"; w.styleMask = [.titled, .closable, .miniaturizable]
-            w.isReleasedWhenClosed = false; w.delegate = self; w.center(); window = w
-        }
-        NSApp.setActivationPolicy(.regular)
-        window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
-    }
-
-    func windowWillClose(_ notification: Notification) { NSApp.setActivationPolicy(.accessory) }
-}
-
-struct SettingsView: View {
-    @ObservedObject var model: AutoBrightness
-    var body: some View {
-        Form {
-            Toggle("DIY Auto Brightness", isOn: $model.enabled)
-            Picker("Camera", selection: $model.cameraID) {
-                Text("Default").tag("")
-                ForEach(model.cameras, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) }
-            }
-            Button("Check now") { model.measure(force: false) }.disabled(!model.enabled)
-            Text(model.status).foregroundColor(.secondary)
-            Text("The camera light turns on briefly. No images are saved.").font(.caption)
-            FaceSection()
-        }
-        .padding(20).frame(width: 380)
-    }
+    func showSettings() { SettingsWindow.shared.show() }
 }

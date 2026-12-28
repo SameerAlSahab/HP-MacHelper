@@ -101,7 +101,7 @@
     GCC_PREPROCESSOR_DEFINITIONS = ("PRODUCT_NAME=IntelISH", "DEBUG=1");
     HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/Lilu.kext/Contents/Resources", "$(PROJECT_DIR)/VirtualSMC.kext/Contents/Resources");
     INFOPLIST_FILE = IntelISH/Info.plist;
-      MACOSX_DEPLOYMENT_TARGET = 10.14;
+      MACOSX_DEPLOYMENT_TARGET = 10.13;
     MODULE_NAME = org.yjmd2222.IntelISH;
       MODULE_VERSION = 0.7.1;
     MODULE_START = IntelISH_start;
@@ -129,7 +129,7 @@
     GCC_PREPROCESSOR_DEFINITIONS = ("PRODUCT_NAME=IntelISH");
     HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/Lilu.kext/Contents/Resources", "$(PROJECT_DIR)/VirtualSMC.kext/Contents/Resources");
     INFOPLIST_FILE = IntelISH/Info.plist;
-      MACOSX_DEPLOYMENT_TARGET = 10.14;
+      MACOSX_DEPLOYMENT_TARGET = 10.13;
     MODULE_NAME = org.yjmd2222.IntelISH;
       MODULE_VERSION = 0.7.1;
     MODULE_START = IntelISH_start;

@@ -157,7 +157,7 @@ final class RotationController: NSObject {
         debugPoll()
         return
 #else
-        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IntelISH"))
+        let service = IOServiceGetMatchingService(0, IOServiceMatching("IntelISH"))
         guard service != 0 else { policy.reset(); publish("Motion sensor unavailable", ready: false); return }
         defer { IOObjectRelease(service) }
         guard property(service, "AccelControlsVerified") as? Bool == true,
@@ -178,7 +178,7 @@ final class RotationController: NSObject {
         guard displayClass != nil else { policy.reset(); publish("Rotation unavailable on this macOS", ready: false); return }
         // Rotation previously crashed WindowServer without WSNullGuard.
         // Lilu plugin service is active but does not call registerService.
-        let guardService = IORegistryEntryFromPath(kIOMainPortDefault, "IOService:/IOResources/WSNullGuard")
+        let guardService = IORegistryEntryFromPath(0, "IOService:/IOResources/WSNullGuard")
         let guarded = guardService != 0 && IOObjectConformsTo(guardService, "WSNullGuard") != 0
         if guardService != 0 { IOObjectRelease(guardService) }
         guard let display = internalDisplay() else { policy.reset(); publish("Internal display unavailable", ready: false); return }
@@ -360,7 +360,7 @@ final class RotationController: NSObject {
     }
     private func reannouncePending() -> Bool {
         var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AppleIntelFramebuffer"), &iterator) == KERN_SUCCESS else { return true }
+        guard IOServiceGetMatchingServices(0, IOServiceMatching("AppleIntelFramebuffer"), &iterator) == KERN_SUCCESS else { return true }
         defer { IOObjectRelease(iterator) }
         while case let fb = IOIteratorNext(iterator), fb != 0 {
             let attached = property(fb, "FBReannounce-Probe") as? String == "attach"

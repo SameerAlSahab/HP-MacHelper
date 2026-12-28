@@ -9,6 +9,7 @@ import CoreML
 import CoreGraphics
 import CoreVideo
 
+@available(macOS 13.0, *)
 enum ArcFaceEmbedderError: LocalizedError {
     case modelNotFound
     case modelLoadFailed(String)
@@ -32,6 +33,7 @@ enum ArcFaceEmbedderError: LocalizedError {
     }
 }
 
+@available(macOS 13.0, *)
 nonisolated final class ArcFaceEmbedder: FaceEmbedder, @unchecked Sendable {
     nonisolated let name = "ArcFace (w600k_mbf)"
     nonisolated let modelIdentifier = "arcface-w600k_mbf-v1"

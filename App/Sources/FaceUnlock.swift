@@ -5,29 +5,60 @@ import OpenDirectory
 import SwiftUI
 
 // HP Face Unlock: IR camera only. A convenience feature, not Apple Face ID.
-final class FaceUnlock: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+@available(macOS 13.0, *)
+final class FaceUnlock: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     static let shared = FaceUnlock()
-    @Published var enabled = UserDefaults.standard.bool(forKey: "FaceOn") {
+    var enabled = UserDefaults.standard.bool(forKey: "FaceOn") {
         didSet { UserDefaults.standard.set(enabled, forKey: "FaceOn"); if !enabled { stop("Off") } }
     }
-    @Published var status = "Ready"
-    private let queue = DispatchQueue(label: "hpmachelper.face")
+    var status = "Ready"
+    private let queue = DispatchQueue(label: "hpmachelper.face")            // frames
+    private let cameraQueue = DispatchQueue(label: "hpmachelper.face.camera") // start and stop
     private let context = CIContext()
     private var session: AVCaptureSession?
+    private var output: AVCaptureVideoDataOutput?
+    private var watchdog: Timer?
+    private var pendingWake: DispatchWorkItem?
+    private var lastSuccess = Date.distantPast
     private var embedder: ArcFaceEmbedder?
     private var enrolling = false
     // Touched only on `queue`.
-    private var dark: Double?, hits = 0, templates: [[Float]] = [], collected: [[Float]] = [], done = false
+    private var current: AVCaptureOutput?, dark: Double?, hits = 0, templates: [[Float]] = [], collected: [[Float]] = [], done = false
     private var panel: NSPanel?
     private let pill = PillModel()
 
     func start() {
         let c = NSWorkspace.shared.notificationCenter
         for n in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
+            c.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.wake() }
+        }
+        for n in [NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification] {
             c.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if self?.locked == true { self?.scan(enroll: false) } }
+                self?.pendingWake?.cancel(); self?.cancelScan("Ready")
             }
         }
+        // Unlocked by password or Touch ID while we were still looking: release the camera.
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"),
+            object: nil, queue: .main) { [weak self] _ in self?.pendingWake?.cancel(); self?.cancelScan("Unlocked") }
+        NotificationCenter.default.addObserver(forName: Notification.Name("AVCaptureSessionRuntimeErrorNotification"), object: nil, queue: .main) { [weak self] note in
+            if let s = self?.session, note.object as? AVCaptureSession === s { self?.stop("Camera error") }
+        }
+    }
+
+    // Both wake notifications arrive together: merge them into one scan.
+    private func wake() {
+        pendingWake?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, self.locked, Date().timeIntervalSince(self.lastSuccess) > 8 else { return }
+            self.scan(enroll: false)
+        }
+        pendingWake = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
+
+    // Ends an unlock scan only. Registration keeps running.
+    private func cancelScan(_ message: String) {
+        if session != nil && !enrolling { stop(message) }
     }
 
     private var locked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false }
@@ -77,18 +108,35 @@ final class FaceUnlock: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
         out.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         out.setSampleBufferDelegate(self, queue: queue)
         guard s.canAddInput(input), s.canAddOutput(out) else { status = "Camera busy"; return }
-        s.addInput(input); s.addOutput(out); session = s; enrolling = enroll
+        s.addInput(input); s.addOutput(out); session = s; output = out; enrolling = enroll
         status = enroll ? "Look at the camera and turn your head slightly…" : "Scanning…"
         show(.scanning)
-        queue.async { self.dark = nil; self.hits = 0; self.collected = []; self.templates = stored; self.done = false; s.startRunning() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (enroll ? 20 : 6)) { [weak self] in
-            if self?.session === s { self?.stop("Not recognised"); self?.show(.failed) }
+        queue.async { self.current = out; self.dark = nil; self.hits = 0; self.collected = []; self.templates = stored; self.done = false }
+        cameraQueue.async { s.startRunning() }
+        let deadline = Date().addingTimeInterval(enroll ? 20 : 6)
+        watchdog = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
+            guard let self = self, self.session === s else { return }
+            if !enroll && !self.locked { self.stop("Unlocked") }
+            else if Date() >= deadline { self.stop("Not recognised"); self.show(.failed) }
         }
     }
 
+    // Turns the camera and its IR emitter off. Safe to call more than once.
     private func stop(_ message: String) {
-        if let s = session { queue.async { s.stopRunning() } }
-        session = nil; status = message; panel?.orderOut(nil)
+        watchdog?.invalidate(); watchdog = nil
+        status = message; panel?.orderOut(nil)
+        guard let s = session else { return }
+        let out = output
+        session = nil; output = nil
+        out?.setSampleBufferDelegate(nil, queue: nil)
+        queue.async { self.done = true; self.current = nil }
+        cameraQueue.async {
+            s.stopRunning()
+            s.beginConfiguration()
+            s.inputs.forEach { s.removeInput($0) }
+            s.outputs.forEach { s.removeOutput($0) }
+            s.commitConfiguration()
+        }
     }
 
     private func brightness(_ image: CIImage, _ rect: CGRect) -> Double {
@@ -99,7 +147,7 @@ final class FaceUnlock: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput buffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard !done, let pixels = CMSampleBufferGetImageBuffer(buffer) else { return }
+        guard !done, output === current, let pixels = CMSampleBufferGetImageBuffer(buffer) else { return }
         let image = CIImage(cvPixelBuffer: pixels)
         // The IR LEDs blink: remember the unlit frame and recognise only lit ones.
         let whole = brightness(image, image.extent)
@@ -128,7 +176,7 @@ final class FaceUnlock: NSObject, ObservableObject, AVCaptureVideoDataOutputSamp
 
     // MARK: Unlock
     private func unlock() {
-        stop("Recognised"); show(.success)
+        lastSuccess = Date(); stop("Recognised"); show(.success)
         guard locked, AXIsProcessTrusted(), let data = load("password"), let text = String(data: data, encoding: .utf8) else { return }
         for ch in text {
             var u = Array(String(ch).utf16)
@@ -173,8 +221,10 @@ enum LockScreenSpace {
     }
 }
 
+@available(macOS 13.0, *)
 final class PillModel: ObservableObject { enum State { case scanning, success, failed }; @Published var state = State.scanning }
 
+@available(macOS 13.0, *)
 struct PillView: View {
     @ObservedObject var model: PillModel
     @State private var spin = false
@@ -192,20 +242,5 @@ struct PillView: View {
         .animation(.easeInOut(duration: 0.6).repeatForever(), value: spin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { spin = true }
-    }
-}
-
-struct FaceSection: View {
-    @ObservedObject var model = FaceUnlock.shared
-    @State private var password = ""
-    var body: some View {
-        Divider()
-        Toggle("HP Face Unlock", isOn: $model.enabled)
-        SecureField("Login password", text: $password)
-        HStack {
-            Button("Register face") { model.register(password: password); password = "" }.disabled(password.isEmpty)
-            Button("Delete") { model.forget() }
-        }
-        Text(model.status).foregroundColor(.secondary)
     }
 }

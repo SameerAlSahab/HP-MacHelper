@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var controller: RotationController?
     private var instanceFD: Int32 = -1
     private var loginItem: NSMenuItem?
+    private var micItem: NSMenuItem?, ampItem: NSMenuItem?, lightItem: NSMenuItem?
     private let diagnostics = CommandLine.arguments.contains("--diagnose")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -28,9 +29,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 object: nil, queue: .main) { [weak self] _ in self?.controller?.setAuto(on) }
         }
         AutoBrightness.shared.start()
-        FaceUnlock.shared.start()
+        if #available(macOS 13.0, *) { FaceUnlock.shared.start() }
+        AudioLights.shared.start()
+        MicHotKey.shared.register()
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("io.github.sameeralsahab.hpmachelper.micmute"),
+            object: nil, queue: .main) { _ in AudioLights.shared.toggleMic() }
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("io.github.sameeralsahab.hpmachelper.settings"),
             object: nil, queue: .main) { _ in AutoBrightness.shared.showSettings() }
+        micItem = NSMenuItem(title: "Mute Microphone", action: #selector(toggleMic), keyEquivalent: "")
+        micItem?.target = self; menu.addItem(micItem!)
+        ampItem = NSMenuItem(title: "HP Speaker Power (B&O preset)", action: #selector(toggleAmp), keyEquivalent: "")
+        ampItem?.target = self; menu.addItem(ampItem!)
+        lightItem = NSMenuItem(title: "Mute lights: checking…", action: nil, keyEquivalent: "")
+        menu.addItem(lightItem!)
+        menu.addItem(.separator())
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self; menu.addItem(settings)
         menu.addItem(.separator())
@@ -56,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if alert.runModal() == .alertFirstButtonReturn { toggleLogin() }
         }
         refreshLogin()
-        loginLog("Started; main-app login status=\(SMAppService.mainApp.status.rawValue)")
+        loginLog("Started")
     }
 
     private func acquireInstance() -> Bool {
@@ -77,20 +89,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         controller?.stop()
         if instanceFD >= 0 { close(instanceFD); instanceFD = -1 }
     }
-    func menuWillOpen(_ menu: NSMenu) { refreshLogin() }
+    func menuWillOpen(_ menu: NSMenu) {
+        refreshLogin()
+        micItem?.state = AudioLights.shared.micMuted ? .on : .off
+        micItem?.title = "Mute Microphone (\(MicHotKey.shared.label))"
+        ampItem?.state = AudioLights.shared.ampEnabled ? .on : .off
+        // The earlier command-line helper would fight this app over the lights.
+        if FileManager.default.fileExists(atPath: "/Library/LaunchAgents/com.hp1030g2.mute-led.plist") {
+            lightItem?.title = "Remove old hp-mute-led: sudo ./uninstall.sh"
+        } else {
+            lightItem?.title = AudioLights.shared.lightsReady ? "Mute lights: working" : "Mute lights: need AppleALC and alcverbs=1"
+        }
+    }
+    @objc private func toggleMic() { AudioLights.shared.toggleMic() }
+    @objc private func toggleAmp() {
+        AudioLights.shared.ampEnabled.toggle()
+        if !AudioLights.shared.ampEnabled {
+            let alert = NSAlert(); alert.messageText = "Shut down to restore the normal amp settings"
+            NSApp.activate(ignoringOtherApps: true); alert.runModal()
+        }
+    }
+
+    // macOS 13 has SMAppService; older systems use a LaunchAgent file.
+    private var agentURL: URL {
+        return FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("LaunchAgents/io.github.sameeralsahab.hpmachelper.plist")
+    }
     private func refreshLogin() {
-        let status = SMAppService.mainApp.status
-        loginItem?.state = status == .enabled || status == .requiresApproval ? .on : .off
-        loginItem?.title = status == .requiresApproval ? "Start at Login (Allow in Settings)" : "Start at Login"
+        if #available(macOS 13.0, *) {
+            let status = SMAppService.mainApp.status
+            loginItem?.state = status == .enabled || status == .requiresApproval ? .on : .off
+            loginItem?.title = status == .requiresApproval ? "Start at Login (Allow in Settings)" : "Start at Login"
+        } else {
+            loginItem?.state = FileManager.default.fileExists(atPath: agentURL.path) ? .on : .off
+        }
     }
     @objc private func toggleLogin() {
-        let service = SMAppService.mainApp
         do {
-            if service.status == .enabled || service.status == .requiresApproval { try service.unregister() }
-            else { try service.register() }
+            if #available(macOS 13.0, *) {
+                let service = SMAppService.mainApp
+                if service.status == .enabled || service.status == .requiresApproval { try service.unregister() }
+                else { try service.register() }
+                loginLog("Login toggle status=\(service.status.rawValue)")
+                if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+            } else if FileManager.default.fileExists(atPath: agentURL.path) {
+                try FileManager.default.removeItem(at: agentURL)
+            } else if let executable = Bundle.main.executablePath {
+                try FileManager.default.createDirectory(at: agentURL.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: nil)
+                let agent: NSDictionary = ["Label": "io.github.sameeralsahab.hpmachelper",
+                                           "ProgramArguments": [executable], "RunAtLoad": true]
+                let data = try PropertyListSerialization.data(fromPropertyList: agent, format: .xml, options: 0)
+                try data.write(to: agentURL)
+            }
             refreshLogin()
-            loginLog("Login toggle status=\(service.status.rawValue)")
-            if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
         } catch {
             loginLog("Login registration failed: \(error)")
             let alert = NSAlert(); alert.messageText = "Could not change login startup"

@@ -1,3 +1,8 @@
+## Unreleased
+- Mute lights, mic mute with shortcut and notice, optional HP amp preset.
+- App builds for macOS 10.13+; Face Unlock stays 13+.
+- Face Unlock releases the IR camera on unlock or display sleep and no longer starts twice.
+
 IntelISH Changelog
 ==================
 

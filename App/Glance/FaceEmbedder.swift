@@ -10,6 +10,7 @@ import Vision
 import CoreGraphics
 
 /// `nonisolated` so implementations can run on a background task despite the project's default main-actor isolation.
+@available(macOS 13.0, *)
 protocol FaceEmbedder: Sendable {
     /// Name shown in the debug UI so it's obvious which embedder produced a given saved sample.
     nonisolated var name: String { get }
@@ -23,6 +24,7 @@ protocol FaceEmbedder: Sendable {
     nonisolated func embedding(for face: CGImage) throws -> [Float]
 }
 
+@available(macOS 13.0, *)
 enum FaceEmbedderError: LocalizedError {
     case noObservation
     case unsupportedElementType
@@ -37,6 +39,7 @@ enum FaceEmbedderError: LocalizedError {
     }
 }
 
+@available(macOS 13.0, *)
 struct VisionFeaturePrintEmbedder: FaceEmbedder {
     nonisolated let name = "Vision Feature Print"
     nonisolated let modelIdentifier = "vision-feature-print-v1"
@@ -79,6 +82,7 @@ struct VisionFeaturePrintEmbedder: FaceEmbedder {
     }
 }
 
+@available(macOS 13.0, *)
 nonisolated enum FaceEmbedding {
     /// Scales `vector` to unit length; matters once vectors are combined (see `average` below).
     static func l2Normalized(_ vector: [Float]) -> [Float] {
