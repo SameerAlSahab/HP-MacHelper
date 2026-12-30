@@ -13,7 +13,6 @@ Needs AppleALC with a Conexant CX8200 layout and the boot-arg `alcverbs=1` (this
 - The speaker light follows the current output (speakers, headphones, Bluetooth): muted or volume zero.
 - Mic mute: menu item, Control Center button (Tahoe) or shortcut (default ⌃⌥⌘M, change it in Settings). It mutes the built-in mic and the current input.
 - HP Speaker Power sends the amp settings from HP's Windows preset. Off by default; shut down to clear.
-- If you installed `hp-mute-led` before, remove it with `sudo ./uninstall.sh`.
 
 ## macOS support
 The app targets macOS 10.13 and later. Face Unlock needs macOS 13. Rotation runs on macOS 13 and 26 only.
